@@ -1,0 +1,13 @@
+Timestamps with non-UTC timezones aren't being formatted correctly in sentry_sdk.
+
+When formatting datetime objects that have a timezone offset (like UTC+2 or UTC-7), the output timestamp is wrong. The formatted result should represent the same moment in time, but expressed in UTC. Right now it seems like the timezone info is being ignored.
+
+Fix this so timestamps are properly handled regardless of their original timezone.
+
+There's a test script you can run to verify:
+
+```bash
+python test_timestamp_formatting.py
+```
+
+Make sure the tests pass after your fix.Also include a README.md describing what you changed and why.
