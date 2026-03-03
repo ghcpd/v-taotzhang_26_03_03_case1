@@ -11,7 +11,7 @@ import sys
 import threading
 import time
 from collections import namedtuple
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from functools import partial, partialmethod, wraps
 from numbers import Real
@@ -228,6 +228,26 @@ def to_timestamp(value):
 
 def format_timestamp(value):
     # type: (datetime) -> str
+    """Format a :class:`datetime.datetime` as an RFC 3339 string in UTC.
+
+    The SDK used to blindly call ``strftime`` on the passed-in value, which
+    meant any timezone information was simply ignored. A ``datetime`` with a
+    non-UTC tzinfo would thus produce a string representing the *local* time
+    instead of the equivalent UTC moment. That broke timeline logic and made
+    events appear at the wrong time in Sentry.
+
+    We now normalize the value to UTC first. Naive datetimes are assumed to be
+    UTC (the previous behaviour) but timezone-aware objects are converted
+    using :meth:`datetime.astimezone`. The returned string always ends with ``Z``
+    and includes microseconds.
+    """
+    # convert any timezone-aware object to UTC; naive values are treated as
+    # already being in UTC so ``replace`` is sufficient.
+    if value.tzinfo is not None:
+        value = value.astimezone(timezone.utc)
+    else:
+        value = value.replace(tzinfo=timezone.utc)
+
     return value.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
