@@ -1,0 +1,113 @@
+User: Timestamps with non-UTC timezones aren't being formatted correctly in sentry_sdk.
+
+When formatting datetime objects that have a timezone offset (like UTC+2 or UTC-7), the output timestamp is wrong. The formatted result should represent the same moment in time, but expressed in UTC. Right now it seems like the timezone info is being ignored.
+
+Fix this so timestamps are properly handled regardless of their original timezone.
+
+There's a test script you can run to verify:
+
+```bash
+python test_timestamp_formatting.py
+```
+
+Make sure the tests pass after your fix.Also include a README.md describing what you changed and why.
+
+
+GitHub Copilot: Optimizing tool selection...
+
+Searched for text `format_timestamp`, 19 results
+
+Let's open utils.py around format_timestamp.
+
+Read [](file:///c%3A/Users/v-taotzhang/26_03_03/Bugbash_workflow/oswe-vscode-secondary/basecode/sentry_sdk/utils.py#210-210), lines 210 to 255
+
+Searched for text `timezone`, 20 results
+
+Read [](file:///c%3A/Users/v-taotzhang/26_03_03/Bugbash_workflow/oswe-vscode-secondary/basecode/sentry_sdk/utils.py#1-1), lines 1 to 60
+
+Searched for files matching `**/README.md`, 3 matches
+
+Replacing 6 lines with 26 lines in [](file:///c%3A/Users/v-taotzhang/26_03_03/Bugbash_workflow/oswe-vscode-secondary/basecode/sentry_sdk/utils.py)
+
+
+```
+
+```
+
+
+Ran terminal command: python test_timestamp_formatting.py
+
+Created [](file:///c%3A/Users/v-taotzhang/26_03_03/Bugbash_workflow/oswe-vscode-secondary/README.md)
+
+✅ **Issue**  
+`format_timestamp` in utils.py was simply doing:
+
+```python
+return value.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+```
+
+so any timezone information on a `datetime` was ignored.  
+A `datetime(…, tzinfo=timezone(timedelta(hours=2)))` would therefore be
+treated as if it were UTC, producing the wrong instant in the resulting string.
+
+---
+
+🔧 **What was done**
+
+1. **Updated import**  
+   ```python
+   from datetime import datetime, timezone
+   ```
+
+2. **Reworked `format_timestamp`**  
+   - Added a comprehensive docstring explaining the behaviour.
+   - If the value is timezone‑aware, convert it to UTC using
+     `astimezone(timezone.utc)`.
+   - If naive, assume it’s already UTC (maintains previous semantics).
+   - Formatting now always yields an RFC‑3339 UTC string ending in `Z`.
+
+   ```python
+   def format_timestamp(value):
+       # type: (datetime) -> str
+       """Format a :class:`datetime.datetime` as an RFC 3339 string in UTC.
+
+       ...[docstring omitted for brevity]...
+       """
+       if value.tzinfo is not None:
+           value = value.astimezone(timezone.utc)
+       else:
+           value = value.replace(tzinfo=timezone.utc)
+       return value.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+   ```
+
+3. **Added root README.md**  
+   Explains the bug, the change, and why it matters (see file contents for full
+   text).
+
+4. **Verification**  
+   Ran `python test_timestamp_formatting.py` and confirmed all four tests pass:
+
+   ```
+   ✓ UTC timestamp formatting test passed
+   ✓ Positive offset timezone formatting test passed
+   ✓ Negative offset timezone formatting test passed
+   ✓ Microseconds formatting test passed
+   ```
+
+---
+
+📁 **Files involved**
+
+- utils.py – updated implementation and imports.
+- test_timestamp_formatting.py – already present; used for verification.
+- README.md (root) – new documentation of the fix.
+
+---
+
+📝 **Result**
+
+Timestamps are now normalized to UTC before formatting, so they accurately
+reflect the same moment in time regardless of the original timezone. This
+prevents misordered events and confusing timestamps in Sentry dashboards.
+
+Made changes.
